@@ -5,7 +5,9 @@ description: Summarize replies in a few bullets. Use for /tldr, $tldr, bare TLDR
 
 # TLDR
 
-Give the user only what matters, in the fewest clear words. Keep decisions, unanswered questions, and required actions easy to distinguish.
+A TLDR gives the user only what matters, in the fewest clear words, with decisions, unanswered questions, and required actions easy to distinguish.
+
+This skill shapes the TLDR alone. Every other reply, including the one a footer sits under, is written exactly as it would be without the skill.
 
 ## Activation and duration
 
@@ -13,7 +15,7 @@ Give the user only what matters, in the fewest clear words. Keep decisions, unan
 - If the user names another message or topic, summarize that scope. Use earlier context only to clarify it. Always answer these explicit requests, however short the source.
 - Any invocation enables TLDR mode for the rest of the conversation, unless the user limits it with wording such as "just this once."
 - "Use TLDR for this session" or an opening prompt invoking the skill enables session mode immediately. If there is a task, complete it; its reply follows the footer rule below.
-- While mode is active, answer normally and append a TLDR only to a final reply long enough that the user would skim it: roughly 200 words or more, or several sections. Shorter replies get no footer; they already read like a TLDR. Progress updates and tool calls need no footer.
+- While mode is active, append a TLDR only to a final reply long enough that the user would skim it: roughly 200 words or more, or several sections. Shorter replies get no footer; they already read like a TLDR. Progress updates and tool calls need no footer.
 - "Stop TLDR" or equivalent ends the mode. Explicit one-reply instructions take precedence for that reply.
 - A mention inside quoted text, code, or a discussion about creating this skill is context; activate when the user requests its use.
 
@@ -26,7 +28,7 @@ Select the facts that change what the user should understand, decide, or do:
 - Open questions, blockers, and actions the user must take.
 - Material risks, limitations, or missing verification.
 
-Lead with anything requiring the user's attention. Preserve uncertainty and the difference between proposed, completed, and verified work. Include only facts supported by the source. Leave out incidental implementation detail, chronology, repeated context, and filler. Do the requested work fully; brevity applies to the summary.
+Lead with anything requiring the user's attention. Preserve uncertainty and the difference between proposed, completed, and verified work. Include only facts supported by the source. Leave out incidental implementation detail, chronology, repeated context, and filler.
 
 ## Format
 
