@@ -19,7 +19,7 @@ Agent skills that I use every day.
 | [`ascii-viz`](skills/ascii-viz/SKILL.md) | Answers with ASCII diagrams and charts where they help. |
 | [`codex-image-gen`](skills/codex-image-gen/SKILL.md) | Generates and edits images using your ChatGPT login. |
 | [`diagram-viz`](skills/diagram-viz/SKILL.md) | Draws diagrams and timelines as images in the ZazenCodes style. |
-| [`gemini-web-research`](skills/gemini-web-research/SKILL.md) | Runs parallel Gemini research jobs and verifies their findings. |
+| [`gemini-research-swarm`](skills/gemini-research-swarm/SKILL.md) | Runs a Gemini research swarm and checks every quote it cites. |
 | [`git-commit-conventions`](skills/git-commit-conventions/SKILL.md) | Makes focused commits with short messages and your git authorship. |
 | [`humanizer-tryhard`](skills/humanizer-tryhard/SKILL.md) | Revises prose in repeated editorial passes using seven focused guides with examples. |
 | [`init-agents-md`](skills/init-agents-md/SKILL.md) | Writes a repo-specific `AGENTS.md` and links `CLAUDE.md` to it. |

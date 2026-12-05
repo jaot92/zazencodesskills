@@ -1,57 +1,79 @@
 ---
-name: gemini-web-research
-description: Delegate substantial web research to Gemini CLI or agy only when explicitly requested. Not for ordinary research or quick searches.
+name: gemini-research-swarm
+description: Delegate substantial web research to a Gemini 4 Hydrogen swarm (agy /swarm) only when explicitly requested. Not for ordinary research or quick searches.
 ---
 
-# Gemini Web Research
+# Gemini Research Swarm
 
-You are the research lead. Gemini workers do the searching and reading; you break the request into questions, read their checked reports, and write the answer. Do not search the web or fetch pages yourself, and do not fill gaps from your own memory. Invoke this skill only when the user asks to use Gemini or `agy` for research.
+You are the research lead. A Gemini 4 Hydrogen swarm does the searching and reading: an `agy` coordinator in tmux adds one worker per question, the workers post on the swarm board, and the user can watch it all live. You write the questions, launch the swarm, check its claims and write the answer. Do not search the web or fetch pages yourself, and do not fill gaps from your own memory. Invoke this skill only when the user asks to use Gemini, Hydrogen, `agy` or a swarm for research.
 
-## How a round runs
-
-```bash
-python3 <this skill's directory>/scripts/gemini_research.py '<question 1>' '<question 2>' '<question 3>'
-```
-
-One call is one round. Each question becomes an independent Gemini 4 Hydrogen job at high effort, all running in parallel. A round takes 3 to 6 minutes. Run it as a background command when your harness supports that; otherwise run it in the foreground with a timeout of at least 10 minutes.
-
-Each worker must search the web, read the pages it cites, and back every claim with a verbatim quote. The script then checks every job against its trace and prints one report per question:
-
-- **FAILED job**: the worker ran no search or read no pages, so its answer came from memory. Nothing from it is usable.
-- **[OK] claim**: the quote was found in a page the worker read. Usable as a fact.
-- **[FLAG] claim**: the URL was never read or the quote is not on the page. Not a fact.
-- **Unconfirmed**: things the worker could not find on any page it read.
+`<skill_dir>` below is this skill's directory.
 
 ## Pick the tier
 
-Before launching, write one line naming the tier and why. If you are torn between two tiers, pick the higher one. Use exactly these counts:
+Before launching, write one line naming the tier and why. If you are torn between tiers, pick Medium.
 
-| Tier | When | Rounds × jobs |
+| Tier | When | Workers |
 |---|---|---|
-| **Easy** | One fact or a few facts with an obvious authoritative source: a version, date, price, link, or "what is X". | 1 round × 2 jobs |
-| **Medium** | How something works, a comparison of a few options, or a summary across several sources. | 1 round × 3 jobs |
-| **Hard** | Contested, poorly documented, fast-moving or deeply technical; several linked unknowns; or the answer drives a costly decision. | 2 rounds × 3 jobs |
+| **Easy** | One fact or a few facts with an obvious authoritative source: a version, date, price, link, or "what is X". | 2 |
+| **Medium** | How something works, a comparison of a few options, or a summary across several sources. | 3 |
+| **Hard** | Contested, poorly documented, fast-moving or deeply technical; several linked unknowns; or the answer drives a costly decision. | 6, then up to 3 in round 2 |
 
-What the jobs cover:
-
-- **Easy**: job 1 asks the question directly. Job 2 asks for the same facts from a different angle, for example from the changelog or package registry instead of the docs, so the two answers check each other.
-- **Medium**: three different sub-questions that together answer the request.
-- **Hard, round 1**: three different sub-questions, like Medium.
-- **Hard, round 2**: written after you read round 1. One job on the most important gap or unconfirmed item. One job on a contradiction between jobs, or on a flagged claim the answer needs. One job that confirms the claim your conclusion rests on from a different source.
+- **Easy**: worker 1 asks the question directly. Worker 2 asks for the same facts from a different angle, for example the changelog or package registry instead of the docs, so the two answers check each other.
+- **Medium and Hard round 1**: different sub-questions that together answer the request.
+- **Hard round 2** runs only when round 1 leaves a flagged claim, a contradiction between workers, or an unconfirmed item the answer depends on. The coordinator writes its questions after round 1.
 
 ## Write each question
 
 - **Self-contained.** The worker has none of your context. Name the thing fully and add what disambiguates it: a URL, the vendor, the version, the date range.
-- **One target per job.** No two jobs in a round cover the same ground.
+- **One target per worker.** No two workers cover the same ground.
 - **Ask for the specific facts you need**, not "everything about X". Never paste the user's whole request in as a question.
+
+## Launch
+
+1. Create the run directory:
+
+    ```bash
+    RUN=~/.cache/gemini-research-swarm/runs/$(date +%Y%m%d-%H%M%S)-<slug>
+    mkdir -p "$RUN/claims" "$RUN/pages"
+    ```
+
+2. Write `$RUN/REQUEST.md`: the skill directory and run directory as absolute paths, two or three sentences on what the research is for, the tier, and the round 1 questions as a numbered list.
+3. Load the `tmux-agent-plane` skill and start the coordinator. The prompt must begin with `/swarm`; agy only starts a swarm when the user's message starts with that command.
+
+    ```bash
+    tmux-agent-plane spawn agy "/swarm Read $RUN/REQUEST.md and <skill_dir>/references/coordinator.md, then run the research exactly as they describe." \
+      --in window --cwd ~/.cache/gemini-research-swarm/workspace --name <slug>-swarm -- --model gemini-4-hydrogen-high
+    ```
+
+    `~/.cache/gemini-research-swarm/workspace` is an empty folder agy already trusts. If agy stops at a folder-trust prompt, the folder is missing or untrusted: tell the user rather than trusting another folder.
+4. Tell the user the agent's name and window, and that `alt+s` in that window opens the swarm board.
+
+## Wait
+
+The coordinator writes `$RUN/DONE` when the swarm has finished. Its pane goes idle while workers run, so its state is not a completion signal. Wait in the background:
+
+```bash
+until [ -f "$RUN/DONE" ]; do sleep 20; done
+```
+
+A Medium round takes about 3 to 5 minutes, a Hard run about 10. If it is still running after 30 minutes, `tmux-agent-plane read <slug>-swarm` and report what it is stuck on.
 
 ## Read the results
 
-- State as fact only [OK] claims. A [FLAG] claim is a lead, not a fact.
-- Rerun a FAILED job once with the same question. If it fails again, report it as failed.
-- In an Easy round, compare the two jobs. If they disagree, the disagreement is a gap.
-- After an Easy or Medium round, if the answer still depends on a gap, a flagged claim or an unconfirmed item, run one more round of exactly one job aimed at it. After a Hard round 2, report remaining gaps as unconfirmed.
+Run the check yourself; never rely on the coordinator's summary:
+
+```bash
+python3 <skill_dir>/scripts/check_claims.py "$RUN"
+```
+
+It prints each worker's answer, claim counts, flagged claims and unconfirmed items. `$RUN/CHECKED.md` has every claim with its quote; open it to check a specific claim.
+
+- State as fact only `[OK]` claims: the quote was found on the page at the cited URL, and a worker saved that page. A `[FLAG]` claim is a lead, not a fact.
+- A worker marked `FAILED` produced no checked claims. Report it as failed if the coordinator's retry also failed.
+- In an Easy run, compare the two workers. If they disagree, the disagreement is a gap.
+- `$RUN/DONE` lists the rounds, workers and retries.
 
 ## Answer
 
-Give a synthesis, not the raw reports. Link each fact to the URL its [OK] claim came from. Say plainly what stayed unconfirmed.
+Give a synthesis, not the raw reports. Link each fact to the URL its `[OK]` claim came from. Say plainly what stayed unconfirmed. Leave the swarm agent running; close it with `tmux-agent-plane kill` only when the user asks.

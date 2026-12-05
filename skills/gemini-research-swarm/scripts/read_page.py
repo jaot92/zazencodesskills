@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Fetch a web page and print its readable text. The page reader for Gemini research workers.
+"""Fetch a web page, print its readable text and save it to the run's pages folder.
 
-Usage: read_page.py <url>
+Usage: read_page.py <run_dir> <url>
 
-HTML is reduced to its visible text, one block per line. Other text types print as-is.
-Exits non-zero on HTTP errors and non-text responses.
+The page reader for Gemini research workers. HTML is reduced to its visible text, one
+block per line; other text types print as-is. The saved copy starts with the requested
+URL and the final URL after redirects, so check_claims.py can match a claim to the page
+it quotes. Exits non-zero, saving nothing, on HTTP errors and non-text responses.
 """
 
+import hashlib
 import html.parser
 import sys
 import urllib.request
+from pathlib import Path
 
 SKIP_TAGS = {"script", "style", "noscript", "svg", "template", "head"}
 BLOCK_TAGS = {
@@ -46,22 +50,29 @@ class TextExtractor(html.parser.HTMLParser):
 
 
 def main():
-    if len(sys.argv) != 2:
-        sys.exit("usage: read_page.py <url>")
-    request = urllib.request.Request(sys.argv[1], headers={"User-Agent": "Mozilla/5.0 (research reader)"})
+    if len(sys.argv) != 3:
+        sys.exit("usage: read_page.py <run_dir> <url>")
+    run_dir, url = Path(sys.argv[1]), sys.argv[2]
+    if not run_dir.is_dir():
+        sys.exit(f"read_page: run directory {run_dir} does not exist")
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (research reader)"})
     with urllib.request.urlopen(request, timeout=30) as response:
         content_type = response.headers.get_content_type()
         body = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
         final_url = response.geturl()
     if not (content_type.startswith("text/") or content_type in {"application/json", "application/xml"}):
         sys.exit(f"read_page: {final_url} is {content_type}, not a text page")
-    print(f"URL: {final_url}\n")
     if content_type == "text/html":
         extractor = TextExtractor()
         extractor.feed(body)
-        print(extractor.text())
+        text = extractor.text()
     else:
-        print(body)
+        text = body
+    page = f"requested: {url}\nurl: {final_url}\n\n{text}\n"
+    pages = run_dir / "pages"
+    pages.mkdir(exist_ok=True)
+    (pages / (hashlib.sha1(url.encode()).hexdigest()[:12] + ".txt")).write_text(page)
+    print(page)
 
 
 if __name__ == "__main__":

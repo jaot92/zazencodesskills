@@ -15,7 +15,7 @@
     "./skills/ascii-viz",
     "./skills/codex-image-gen",
     "./skills/diagram-viz",
-    "./skills/gemini-web-research",
+    "./skills/gemini-research-swarm",
     "./skills/git-commit-conventions",
     "./skills/humanizer-tryhard",
     "./skills/init-agents-md",
